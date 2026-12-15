@@ -2,24 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>10 days left for your birthday, Asma</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>10 days left love for your birthday, Asma</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
       width: 100%;
       height: 100%;
-      background: #030305;
+      height: 100dvh;
+      background: #040406;
       overflow: hidden;
-      font-family: "SF Mono", "Cascadia Mono", "Fira Code", "Courier New", Consolas, monospace;
+      overscroll-behavior: none;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
     }
     canvas {
       display: block;
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
+      touch-action: none;
       cursor: grab;
     }
     canvas:active { cursor: grabbing; }
@@ -28,47 +34,61 @@
       position: fixed;
       left: 0;
       right: 0;
-      bottom: clamp(22px, 6.2vh, 56px);
+      bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(26px, 6.5vh, 54px));
       display: flex;
       justify-content: center;
-      padding: 0 24px;
+      padding: 0 clamp(22px, 7vw, 48px);
       pointer-events: none;
       z-index: 2;
     }
 
     .wish {
-      font-family: "SF Mono", "Cascadia Mono", "Fira Code", "Courier New", Consolas, monospace;
-      font-size: clamp(12px, 1.55vw, 17px);
-      font-weight: 400;
-      letter-spacing: 0.22em;
-      color: #f7e6b7;
+      font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+      font-size: clamp(20px, 5.2vw, 31px);
+      font-weight: 300;
+      font-style: italic;
+      letter-spacing: 0.055em;
+      line-height: 1.42;
+      color: #f6e7c6;
       text-align: center;
-      line-height: 1.8;
+      text-wrap: balance;
+      max-width: min(90vw, 560px);
       opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 2.2s ease, transform 2.2s ease;
       text-shadow:
-        0 0 6px rgba(255, 226, 148, 0.72),
-        0 0 18px rgba(255, 192, 78, 0.45),
-        0 0 38px rgba(242, 158, 38, 0.24);
-      animation: wishBreath 6.5s ease-in-out infinite;
-      transition: opacity 1.8s ease;
+        0 0 10px rgba(255, 224, 150, 0.55),
+        0 0 26px rgba(246, 186, 78, 0.34),
+        0 0 52px rgba(235, 154, 42, 0.18);
+      animation: wishBreath 7s ease-in-out infinite;
     }
 
     .wish.visible {
       opacity: 1;
+      transform: translateY(0);
+    }
+
+    .wish .name {
+      color: #ffe29a;
+      font-weight: 400;
+      letter-spacing: 0.07em;
+      text-shadow:
+        0 0 12px rgba(255, 232, 162, 0.8),
+        0 0 30px rgba(255, 194, 72, 0.48);
     }
 
     @keyframes wishBreath {
       0%, 100% {
         text-shadow:
-          0 0 6px rgba(255, 226, 148, 0.68),
-          0 0 18px rgba(255, 192, 78, 0.42),
-          0 0 38px rgba(242, 158, 38, 0.22);
+          0 0 10px rgba(255, 224, 150, 0.50),
+          0 0 26px rgba(246, 186, 78, 0.30),
+          0 0 52px rgba(235, 154, 42, 0.16);
       }
       50% {
         text-shadow:
-          0 0 9px rgba(255, 236, 178, 0.92),
-          0 0 24px rgba(255, 204, 96, 0.62),
-          0 0 52px rgba(245, 168, 44, 0.34);
+          0 0 14px rgba(255, 236, 178, 0.78),
+          0 0 34px rgba(255, 202, 92, 0.48),
+          0 0 64px rgba(242, 164, 46, 0.28);
       }
     }
   </style>
@@ -76,7 +96,7 @@
 <body>
   <canvas id="c"></canvas>
   <div class="wish-wrap">
-    <div id="wish" class="wish" aria-label="10 days left love for your birthday, Asma"></div>
+    <p id="wish" class="wish" aria-label="10 days left love for your birthday, Asma"></p>
   </div>
 
   <script>
@@ -84,34 +104,52 @@
     const ctx = canvas.getContext("2d", { alpha: false });
     const wishEl = document.getElementById("wish");
 
-    // Offscreen low-res glow canvas for velvety optical bloom
-    const glowCanvas = document.createElement("canvas");
-    const glowCtx = glowCanvas.getContext("2d");
+    // Multi-pass offscreen canvases for silky mobile-safe optical bloom (works on iOS & Android)
+    const glowSrc = document.createElement("canvas");
+    const glowSrcCtx = glowSrc.getContext("2d");
+    const glowMid = document.createElement("canvas");
+    const glowMidCtx = glowMid.getContext("2d");
+    const glowSoft = document.createElement("canvas");
+    const glowSoftCtx = glowSoft.getContext("2d");
 
-    // Crisp 10-level ASCII luminance ramp
     const RAMP = " .:-=+*#%@";
     const GOLDEN_ANGLE = 137.50776405003785 * (Math.PI / 180);
-    const WISH_TEXT = "10 days left love for your birthday, Asma Madam <3";
+    const WISH_PREFIX = "10 days left love for your birthday, ";
+    const WISH_NAME = "Asma";
+    const WISH_FULL = WISH_PREFIX + WISH_NAME;
     const DECODE_GLYPHS = " .:-+*";
 
-    let cellH = 10;
-    let cellW = 6;
-
-    let W = 0, H = 0, cols = 0, rows = 0;
+    let W = 0, H = 0, isMobile = false;
+    let cellH = 8, cellW = 5, cols = 0, rows = 0;
+    let userScale = 0;
     let zBuf, rBuf, gBuf, bBuf, lumBuf, outBuf;
     let glowImg;
+
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    function easeOutCubic(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+    function easeInOutSine(t) { t = clamp(t, 0, 1); return -(Math.cos(Math.PI * t) - 1) * 0.5; }
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = window.innerWidth;
       H = window.innerHeight;
+      isMobile = W < 680;
+
       canvas.width = Math.floor(W * dpr);
       canvas.height = Math.floor(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      cellW = Math.max(4, Math.round(cellH * 0.61));
-      cols = Math.max(32, Math.floor(W / cellW));
-      rows = Math.max(20, Math.floor(H / cellH));
+      // Adaptive ASCII resolution: crisp ~88+ columns even on narrow mobile screens
+      const autoCellH = isMobile
+        ? clamp(Math.round(W / 54), 6, 8)
+        : clamp(Math.round(Math.min(W, H) / 86), 8, 11);
+
+      cellH = clamp(autoCellH + userScale, 5, 18);
+      cellW = Math.max(3.6, +(cellH * 0.60).toFixed(2));
+      cols = Math.max(48, Math.floor(W / cellW));
+      rows = Math.max(36, Math.floor(H / cellH));
 
       const total = cols * rows;
       zBuf = new Float32Array(total);
@@ -121,20 +159,18 @@
       lumBuf = new Float32Array(total);
       outBuf = new Uint8Array(total);
 
-      glowCanvas.width = cols;
-      glowCanvas.height = rows;
-      glowImg = glowCtx.createImageData(cols, rows);
+      glowSrc.width = cols;
+      glowSrc.height = rows;
+      glowImg = glowSrcCtx.createImageData(cols, rows);
+
+      glowMid.width = Math.max(12, Math.floor(cols * 0.35));
+      glowMid.height = Math.max(12, Math.floor(rows * 0.35));
+      glowSoft.width = Math.max(8, Math.floor(cols * 0.16));
+      glowSoft.height = Math.max(8, Math.floor(rows * 0.16));
     }
 
     window.addEventListener("resize", resize);
     resize();
-
-    // --- Math Utilities ---
-    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-    function lerp(a, b, t) { return a + (b - a) * t; }
-    function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
-    function easeOutCubic(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
-    function easeInOutSine(t) { t = clamp(t, 0, 1); return -(Math.cos(Math.PI * t) - 1) * 0.5; }
 
     function hash(n) {
       const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -176,184 +212,180 @@
       );
     }
 
-    // Slow layered air current (drifting breeze traveling through the bouquet)
-    const TIE_Y = -1.65;
-    const BASE_Y = -3.45;
+    // Slow, velvety breeze flowing across the bouquet
+    const TIE_Y = -1.52;
+    const BASE_Y = -3.15;
 
     function windDisplacement(x, y, z, tSec, phase, flex) {
-      const h = Math.max(0, (y - TIE_Y) / 4.4);
+      const h = Math.max(0, (y - TIE_Y) / 4.2);
       const amp = h * h * flex;
       if (amp <= 0.0001) return [0, 0, 0];
 
-      // Slow wave travelling diagonally across the bouquet + soft harmonic drift
-      const wave1 = Math.sin(tSec * 0.58 + x * 0.36 + z * 0.28);
-      const wave2 = Math.sin(tSec * 1.07 - x * 0.45 + phase) * 0.38;
-      const gust = 0.65 + 0.35 * Math.sin(tSec * 0.24 + 0.8);
+      const wave1 = Math.sin(tSec * 0.48 + x * 0.34 + z * 0.26);
+      const wave2 = Math.sin(tSec * 0.88 - x * 0.38 + phase) * 0.34;
+      const gust = 0.68 + 0.32 * Math.sin(tSec * 0.20 + 0.6);
 
-      const wx = (wave1 * 0.24 + wave2 * 0.12) * gust * amp;
-      const wy = Math.cos(tSec * 0.52 + x * 0.32 + phase) * 0.055 * amp;
-      const wz = (Math.cos(tSec * 0.46 + z * 0.34 + phase * 0.5) * 0.14 + wave2 * 0.08) * gust * amp;
-      return [wx, wy, wz];
+      return [
+        (wave1 * 0.22 + wave2 * 0.10) * gust * amp,
+        Math.cos(tSec * 0.44 + x * 0.28 + phase) * 0.045 * amp,
+        (Math.cos(tSec * 0.38 + z * 0.30 + phase * 0.5) * 0.12 + wave2 * 0.06) * gust * amp
+      ];
     }
 
-    // --- Luxury Full Florist Bouquet Layout ---
+    // --- Curated Couture Bouquet Layout (Sculpted spacing so every bloom shines clearly) ---
 
-    // 1. Thirteen Lush Sunflowers (full golden-angle dome)
-    const sunflowers = [];
-    for (let i = 0; i < 13; i++) {
-      const isCrown = i === 0;
-      const frac = i / 12;
-      const angle = i * GOLDEN_ANGLE + 0.22;
-      const radius = isCrown ? 0.12 : 0.82 + Math.sqrt(frac) * 1.98;
-      const domeDrop = Math.pow(frac, 1.15) * 1.48;
-      const headY = isCrown ? 2.68 : 2.52 - domeDrop + (hash(i * 6.7) - 0.5) * 0.28;
-      const tipX = Math.cos(angle) * radius;
-      const tipZ = Math.sin(angle) * radius * 0.88 + (isCrown ? 0.32 : 0.22);
+    // 1. Seven Hero Sunflowers arranged with clean separation & generous proportions
+    const sunflowerSpecs = [
+      // [x, y, z, scale, dirX, dirY, dirZ, delay]
+      [ 0.02,  2.38,  0.34, 1.16,  0.02, 0.56, 0.82, 0.00], // Crown centerpiece
+      [-1.44,  1.64,  0.48, 1.02, -0.58, 0.34, 0.74, 0.06], // Upper left
+      [ 1.48,  1.56,  0.42, 1.00,  0.60, 0.32, 0.73, 0.10], // Upper right
+      [-0.78,  0.66,  0.96, 1.06, -0.32, 0.12, 0.94, 0.14], // Front left hero
+      [ 0.86,  0.60,  0.94, 1.04,  0.36, 0.10, 0.93, 0.18], // Front right hero
+      [-1.78,  0.22,  0.04, 0.92, -0.78, 0.14, 0.61, 0.22], // Outer left flank
+      [ 1.80,  0.18, -0.02, 0.92,  0.78, 0.14, 0.61, 0.26]  // Outer right flank
+    ];
 
-      const baseX = -Math.cos(angle) * (0.22 + frac * 0.36);
-      const baseZ = -Math.sin(angle) * (0.22 + frac * 0.36);
-      const midX = Math.cos(angle) * (radius * 0.14);
-      const midZ = Math.sin(angle) * (radius * 0.14);
+    const sunflowers = sunflowerSpecs.map((s, i) => ({
+      p0: [-s[0] * 0.14, BASE_Y, -s[2] * 0.14],
+      p1: [ s[0] * 0.14, TIE_Y,   s[2] * 0.14],
+      p2: [ s[0], s[1], s[2]],
+      headDir: normalize(s[4], s[5], s[6]),
+      scale: s[3],
+      delay: s[7],
+      petalCount: i === 0 ? 16 : 14,
+      seed: i * 43.1 + 9.0,
+      phase: hash(i * 4.7) * Math.PI * 2
+    }));
 
-      const nod = isCrown ? 0.22 : 0.52 + frac * 0.72;
-      const headDir = normalize(
-        Math.cos(angle) * nod,
-        0.66 - frac * 0.22,
-        Math.sin(angle) * nod + 0.62
-      );
+    // 2. Five Champagne & Blush-Ivory Garden Roses tucked cleanly between sunflowers
+    const roseSpecs = [
+      [ 0.00,  1.26,  0.98, 0.94,  0.00, 0.28, 0.96, "champagne",  0.16],
+      [-1.24,  0.92,  0.54, 0.86, -0.56, 0.24, 0.79, "blushIvory", 0.21],
+      [ 1.26,  0.86,  0.52, 0.86,  0.56, 0.24, 0.79, "champagne",  0.25],
+      [-0.86,  2.14,  0.02, 0.82, -0.34, 0.54, 0.77, "blushIvory", 0.29],
+      [ 0.92,  2.08, -0.02, 0.82,  0.36, 0.52, 0.77, "champagne",  0.33]
+    ];
 
-      sunflowers.push({
-        p0: [baseX, BASE_Y, baseZ],
-        p1: [midX, TIE_Y, midZ],
-        p2: [tipX, headY, tipZ],
-        headDir,
-        scale: isCrown ? 1.14 : 0.78 + hash(i * 11.3) * 0.28,
-        delay: i * 0.032,
-        petalCount: isCrown ? 18 : 15,
-        seed: i * 41.7 + 7.0,
-        phase: hash(i * 4.3) * Math.PI * 2
-      });
-    }
+    const roses = roseSpecs.map((r, i) => ({
+      p0: [-r[0] * 0.12, BASE_Y + 0.08, -r[2] * 0.12],
+      p1: [ r[0] * 0.12, TIE_Y,          r[2] * 0.12],
+      p2: [ r[0], r[1], r[2]],
+      headDir: normalize(r[4], r[5], r[6]),
+      scale: r[3],
+      tint: r[7],
+      delay: r[8],
+      seed: i * 51.3 + 17.0,
+      phase: hash(i * 7.3) * Math.PI * 2
+    }));
 
-    // 2. Seven Champagne & Ivory Garden Roses nestled into the dome
-    const roses = [];
-    for (let i = 0; i < 7; i++) {
-      const angle = i * GOLDEN_ANGLE + 2.15;
-      const frac = (i + 0.4) / 7;
-      const radius = 0.88 + Math.sqrt(frac) * 1.55;
-      const tipY = 2.08 - frac * 0.92 + (hash(i * 9.3) - 0.5) * 0.25;
-      const tipX = Math.cos(angle) * radius;
-      const tipZ = Math.sin(angle) * radius * 0.86 + 0.32;
+    // 3. Six Royal Lavender Spikes framing the upper crown gracefully
+    const lavenderSpecs = [
+      [-1.36, 3.02, -0.38],
+      [ 1.38, 2.98, -0.42],
+      [-2.18, 2.24, -0.32],
+      [ 2.22, 2.18, -0.36],
+      [-0.58, 3.24, -0.58],
+      [ 0.62, 3.20, -0.56]
+    ];
 
-      roses.push({
-        p0: [-Math.cos(angle) * 0.25, BASE_Y + 0.1, -Math.sin(angle) * 0.25],
-        p1: [Math.cos(angle) * 0.14, TIE_Y, Math.sin(angle) * 0.14],
-        p2: [tipX, tipY, tipZ],
-        headDir: normalize(Math.cos(angle) * 0.65, 0.72, Math.sin(angle) * 0.65 + 0.68),
-        scale: 0.82 + hash(i * 17.1) * 0.24,
-        tint: i % 2 === 0 ? "champagne" : "blushIvory",
-        delay: 0.14 + i * 0.042,
-        seed: i * 53.1 + 19,
-        phase: hash(i * 8.1) * Math.PI * 2
-      });
-    }
+    const lavenders = lavenderSpecs.map((l, i) => ({
+      p0: [-l[0] * 0.12, BASE_Y + 0.12, -l[2] * 0.12],
+      p1: [ l[0] * 0.12, TIE_Y,          l[2] * 0.12],
+      p2: l,
+      delay: 0.24 + i * 0.035,
+      seed: i * 29.3 + 5,
+      phase: hash(i * 6.1) * Math.PI * 2
+    }));
 
-    // 3. Eight Royal Amethyst Lavender Spikes
-    const lavenders = [];
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * Math.PI * 2 + 0.32 + (hash(i * 12.1) - 0.5) * 0.22;
-      const radius = 1.95 + hash(i * 7.3) * 1.05;
-      const tipY = 2.15 + hash(i * 15.7) * 1.12;
-      lavenders.push({
-        p0: [-Math.cos(angle) * 0.34, BASE_Y + 0.15, -Math.sin(angle) * 0.34],
-        p1: [Math.cos(angle) * 0.18, TIE_Y, Math.sin(angle) * 0.18],
-        p2: [Math.cos(angle) * radius, tipY, Math.sin(angle) * radius * 0.88 + 0.05],
-        delay: 0.22 + i * 0.035,
-        seed: i * 29.7,
-        phase: hash(i * 5.9) * Math.PI * 2
-      });
-    }
+    // 4. Seven Airy Baby's Breath Sprays tucked around the silhouette like starlight
+    const bbSpecs = [
+      [-2.12, 1.38,  0.22],
+      [ 2.16, 1.32,  0.18],
+      [-0.86, 2.66,  0.18],
+      [ 0.90, 2.62,  0.14],
+      [ 0.00, 1.88,  0.74],
+      [-1.56, 0.56,  0.66],
+      [ 1.58, 0.52,  0.64]
+    ];
 
-    // 4. Twelve Luminous Baby's Breath (Gypsophila) Mist Sprigs
-    const babysBreath = [];
-    for (let i = 0; i < 12; i++) {
-      const angle = i * GOLDEN_ANGLE + 0.95;
-      const radius = 0.95 + hash(i * 19.7) * 2.15;
-      const tipY = 1.15 + hash(i * 7.9) * 1.95;
+    const babysBreath = bbSpecs.map((b, i) => {
       const twigs = [];
-      for (let k = 0; k < 8; k++) {
-        const ta = k * GOLDEN_ANGLE + i * 1.3;
-        const tr = 0.24 + hash(i * 37 + k * 11) * 0.54;
-        const ty = (hash(i * 23 + k * 13) - 0.25) * 0.68;
+      for (let k = 0; k < 6; k++) {
+        const ta = k * GOLDEN_ANGLE + i * 1.4;
+        const tr = 0.22 + hash(i * 31 + k * 9) * 0.38;
+        const ty = (hash(i * 19 + k * 13) - 0.3) * 0.48;
         twigs.push([Math.cos(ta) * tr, ty, Math.sin(ta) * tr]);
       }
-      babysBreath.push({
-        p0: [-Math.cos(angle) * 0.3, BASE_Y + 0.2, -Math.sin(angle) * 0.3],
-        p1: [Math.cos(angle) * 0.16, TIE_Y, Math.sin(angle) * 0.16],
-        p2: [Math.cos(angle) * radius, tipY, Math.sin(angle) * radius * 0.9 + 0.14],
+      return {
+        p0: [-b[0] * 0.12, BASE_Y + 0.16, -b[2] * 0.12],
+        p1: [ b[0] * 0.12, TIE_Y,          b[2] * 0.12],
+        p2: b,
         twigs,
-        delay: 0.26 + i * 0.028,
-        phase: hash(i * 9.7) * Math.PI * 2
-      });
-    }
+        delay: 0.30 + i * 0.03,
+        phase: hash(i * 9.3) * Math.PI * 2
+      };
+    });
 
-    // 5. Twelve Lush Silver-Dollar Eucalyptus & Botanical Collar Fronds
+    // 5. Eight Sculpted Silver-Sage Eucalyptus Sprigs framing the outer collar
     const eucalyptus = [];
-    for (let i = 0; i < 12; i++) {
-      const angle = (i / 12) * Math.PI * 2 + 0.16;
-      const radius = 2.48 + hash(i * 8.3) * 0.82;
-      const tipY = 0.45 + hash(i * 13.7) * 1.45;
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2 + 0.28;
+      const radius = 2.38 + (i % 2) * 0.34;
+      const tipY = 0.52 + Math.sin(angle) * 0.35 + (i % 2) * 0.58;
       eucalyptus.push({
-        p0: [-Math.cos(angle) * 0.42, BASE_Y + 0.1, -Math.sin(angle) * 0.42],
-        p1: [Math.cos(angle) * 0.22, TIE_Y, Math.sin(angle) * 0.22],
-        p2: [Math.cos(angle) * radius, tipY, Math.sin(angle) * radius * 0.88],
-        delay: 0.08 + i * 0.026,
-        phase: hash(i * 3.1) * Math.PI * 2
+        p0: [-Math.cos(angle) * 0.34, BASE_Y + 0.1, -Math.sin(angle) * 0.34],
+        p1: [ Math.cos(angle) * 0.18, TIE_Y,         Math.sin(angle) * 0.18],
+        p2: [ Math.cos(angle) * radius, tipY, Math.sin(angle) * radius * 0.72 - 0.18],
+        delay: 0.08 + i * 0.03,
+        phase: hash(i * 3.7) * Math.PI * 2
       });
     }
 
-    // 6. Floating luminous pollen motes drifting slowly in the air
+    // 6. Floating glowing golden pollen motes drifting slowly through the air
     const motes = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 20; i++) {
       motes.push({
-        x: (hash(i * 13.1) - 0.5) * 7.8,
-        y: -2.2 + hash(i * 29.3) * 6.0,
-        z: (hash(i * 41.7) - 0.5) * 4.6,
-        speed: 0.14 + hash(i * 7.7) * 0.22,
-        phase: hash(i * 19.1) * Math.PI * 2,
-        glyph: i % 3 === 0 ? "*" : i % 2 === 0 ? "+" : "."
+        x: (hash(i * 13.7) - 0.5) * 6.8,
+        y: -2.0 + hash(i * 29.1) * 5.6,
+        z: (hash(i * 41.3) - 0.5) * 3.8,
+        speed: 0.11 + hash(i * 7.9) * 0.18,
+        phase: hash(i * 19.7) * Math.PI * 2,
+        glyph: i % 4 === 0 ? "*" : i % 2 === 0 ? "+" : "."
       });
     }
 
-    // --- 3D Renderer & Camera ---
-    const LIGHT_KEY = normalize(-0.42, 0.68, 0.78);
-    const LIGHT_RIM = normalize(0.65, 0.35, -0.45);
-    const CAM_DIST = 11.8;
+    // --- 3D Renderer State ---
+    const LIGHT_KEY = normalize(-0.40, 0.66, 0.80);
+    const LIGHT_RIM = normalize( 0.64, 0.32, -0.42);
+    const CAM_DIST = 11.6;
 
-    let baseRotY = 0.08, baseRotX = 0.16;
+    let baseRotY = 0.04, baseRotX = 0.14;
     let velY = 0, velX = 0;
     let dragging = false, lastX = 0, lastY = 0;
+    let lastTapTime = 0;
 
     let growStart = performance.now();
-    const GROW_DURATION = 6.8; // unhurried, luxurious bloom
+    const GROW_DURATION = 6.5;
 
     function regrow() {
       growStart = performance.now();
       wishEl.classList.remove("visible");
+      lastWishState = "";
     }
 
     let cosY = 1, sinY = 0, cosX = 1, sinX = 0;
     let focal = 1, cx = 0, cy = 0;
 
     function transformAndProject(x, y, z) {
-      const yy = y + 0.16;
+      const yy = y + 0.08;
       const x1 = x * cosY + z * sinY;
       const z1 = -x * sinY + z * cosY;
       const y2 = yy * cosX - z1 * sinX;
       const z2 = yy * sinX + z1 * cosX;
 
       const zCam = CAM_DIST - z2;
-      if (zCam < 0.9) return null;
+      if (zCam < 1.0) return null;
       const invZ = 1 / zCam;
       return {
         vx: x1, vy: y2, vz: z2,
@@ -382,7 +414,7 @@
 
       const diff = Math.max(0, nx * LIGHT_KEY[0] + ny * LIGHT_KEY[1] + nz * LIGHT_KEY[2]);
       const rim = Math.max(0, nx * LIGHT_RIM[0] + ny * LIGHT_RIM[1] + nz * LIGHT_RIM[2]) * 0.28;
-      const lum = clamp(0.20 + diff * 0.78 + rim + emissiveBoost, 0.1, 1.0);
+      const lum = clamp(0.22 + diff * 0.76 + rim + emissiveBoost, 0.12, 1.0);
 
       let x0 = p0.sx, y0 = p0.sy, iz0 = p0.invZ;
       let x1 = p1.sx, y1 = p1.sy, iz1 = p1.invZ;
@@ -456,7 +488,7 @@
       drawTri(a, c, d, r, g, bl, outlineFlag, emissiveBoost);
     }
 
-    // --- Botanical Geometry Builders ---
+    // --- Botanical Geometry ---
 
     function emitStem(p0, p1, p2, growT, radBase, radTip, segs, sides, col, tSec, phase, flex) {
       if (growT <= 0.02) return;
@@ -528,7 +560,7 @@
       }
     }
 
-    function emitBlossomDot(center, rad, col, emissive = 0.14) {
+    function emitBlossomDot(center, rad, col, emissive = 0.16) {
       if (rad < 0.015) return;
       const [x, y, z] = center;
       const top = [x, y + rad, z];
@@ -547,49 +579,36 @@
       drawTri(bot, p0, p3, col[0] * 0.85, col[1] * 0.85, col[2] * 0.85, 0, emissive * 0.5);
     }
 
-    // 1. Luxury Blooming Sunflower
     function emitSunflower(sf, g, tSec) {
       const localG = clamp((g - sf.delay) / (1 - sf.delay * 0.65), 0, 1);
       if (localG <= 0.01) return;
 
-      const stemGrow = easeOutCubic(localG / 0.52);
-      const open = smoothstep((localG - 0.28) / 0.72);
-      const leafGrow = easeOutCubic((localG - 0.16) / 0.46);
-      const breathe = open * Math.sin(tSec * 0.72 + sf.phase) * 0.032;
+      const stemGrow = easeOutCubic(localG / 0.50);
+      const open = smoothstep((localG - 0.26) / 0.74);
+      const breathe = open * Math.sin(tSec * 0.65 + sf.phase) * 0.03;
 
-      emitStem(sf.p0, sf.p1, sf.p2, stemGrow, 0.09, 0.068, 6, 4, [66, 126, 56], tSec, sf.phase, 1.0);
-
-      if (leafGrow > 0.02) {
-        const lt = 0.62;
-        if (stemGrow >= lt) {
-          const pt = bezierPoint(sf.p0, sf.p1, sf.p2, lt);
-          const w = windDisplacement(pt[0], pt[1], pt[2], tSec, sf.phase, 1.0);
-          pt[0] += w[0]; pt[1] += w[1]; pt[2] += w[2];
-          const la = sf.seed;
-          emitLeaf(pt, [Math.cos(la), 0.22, Math.sin(la)], [0, 1, 0], 0.92 * sf.scale * leafGrow, 0.35 * sf.scale * leafGrow, 0.9, [58, 124, 54], 1);
-        }
-      }
+      emitStem(sf.p0, sf.p1, sf.p2, stemGrow, 0.088, 0.068, 6, 4, [62, 122, 56], tSec, sf.phase, 0.95);
 
       const tip = bezierPoint(sf.p0, sf.p1, sf.p2, stemGrow);
-      const wTip = windDisplacement(tip[0], tip[1], tip[2], tSec, sf.phase, 1.05);
+      const wTip = windDisplacement(tip[0], tip[1], tip[2], tSec, sf.phase, 1.0);
       tip[0] += wTip[0]; tip[1] += wTip[1]; tip[2] += wTip[2];
 
       const stemTan = bezierTangent(sf.p0, sf.p1, sf.p2, stemGrow);
       const headDir = normalize(
-        lerp(stemTan[0], sf.headDir[0], open) + wTip[0] * 0.45,
+        lerp(stemTan[0], sf.headDir[0], open) + wTip[0] * 0.35,
         lerp(stemTan[1], sf.headDir[1], open),
-        lerp(stemTan[2], sf.headDir[2], open) + wTip[2] * 0.45
+        lerp(stemTan[2], sf.headDir[2], open) + wTip[2] * 0.35
       );
       const B = basisFromDir(headDir[0], headDir[1], headDir[2]);
-      const sc = sf.scale * (0.26 + 0.74 * easeOutCubic(localG / 0.72));
-      const diskR = 0.43 * sc * (0.46 + 0.54 * open);
+      const sc = sf.scale * (0.28 + 0.72 * easeOutCubic(localG / 0.72));
+      const diskR = 0.44 * sc * (0.48 + 0.52 * open);
 
-      // Velvety dark espresso seed core + golden pollen halo
+      // Espresso seed core + golden pollen ring (clear dark/gold contrast on mobile)
       const diskSegs = 12;
       const domeCenter = [
-        tip[0] + B.f[0] * (0.16 * sc),
-        tip[1] + B.f[1] * (0.16 * sc),
-        tip[2] + B.f[2] * (0.16 * sc)
+        tip[0] + B.f[0] * (0.17 * sc),
+        tip[1] + B.f[1] * (0.17 * sc),
+        tip[2] + B.f[2] * (0.17 * sc)
       ];
       const backCenter = [
         tip[0] - B.f[0] * (0.18 * sc),
@@ -605,13 +624,13 @@
         const ry = B.r[1] * cp + B.u[1] * sp;
         const rz = B.r[2] * cp + B.u[2] * sp;
 
-        const r1 = diskR * 0.56, h1 = 0.11 * sc;
+        const r1 = diskR * 0.62, h1 = 0.12 * sc;
         innerRing.push([
           tip[0] + rx * r1 + B.f[0] * h1,
           tip[1] + ry * r1 + B.f[1] * h1,
           tip[2] + rz * r1 + B.f[2] * h1
         ]);
-        const r2 = diskR, h2 = 0.02 * sc;
+        const r2 = diskR, h2 = 0.03 * sc;
         outerRing.push([
           tip[0] + rx * r2 + B.f[0] * h2,
           tip[1] + ry * r2 + B.f[1] * h2,
@@ -621,16 +640,16 @@
 
       for (let k = 0; k < diskSegs; k++) {
         const kn = (k + 1) % diskSegs;
-        const v = (k % 2 === 0) ? 1.0 : 0.82;
-        drawTri(domeCenter, innerRing[k], innerRing[kn], 72 * v, 42 * v, 20 * v, 1);
-        drawQuad(innerRing[k], outerRing[k], outerRing[kn], innerRing[kn], 168 * v, 108 * v, 28 * v, 1, 0.04);
-        drawTri(backCenter, outerRing[kn], outerRing[k], 56, 110, 48, 1);
+        const v = (k % 2 === 0) ? 1.0 : 0.78;
+        drawTri(domeCenter, innerRing[k], innerRing[kn], 68 * v, 38 * v, 18 * v, 1);
+        drawQuad(innerRing[k], outerRing[k], outerRing[kn], innerRing[kn], 162 * v, 102 * v, 26 * v, 1, 0.04);
+        drawTri(backCenter, outerRing[kn], outerRing[k], 52, 106, 48, 1);
       }
 
-      // Two rich staggered golden petal whorls
+      // Two sunlit staggered golden petal rings with crisp petal separation
       const rings = [
-        { count: sf.petalCount, zOff: 0.03 * sc, angOff: 0, lenMult: 1.02, droopBase: 0.22, colBase: [255, 194, 24], colTip: [255, 232, 86] },
-        { count: sf.petalCount, zOff: -0.04 * sc, angOff: Math.PI / sf.petalCount, lenMult: 1.15, droopBase: 0.42, colBase: [242, 158, 14], colTip: [255, 212, 48] }
+        { count: sf.petalCount, zOff: 0.03 * sc, angOff: 0, lenMult: 1.02, droopBase: 0.22, colBase: [255, 198, 28], colTip: [255, 236, 98] },
+        { count: sf.petalCount, zOff: -0.04 * sc, angOff: Math.PI / sf.petalCount, lenMult: 1.16, droopBase: 0.42, colBase: [242, 162, 18], colTip: [255, 214, 54] }
       ];
 
       for (let ri = 0; ri < rings.length; ri++) {
@@ -638,7 +657,7 @@
         for (let pi = 0; pi < ring.count; pi++) {
           const rnd1 = hash(sf.seed + ri * 71 + pi * 5.3);
           const rnd2 = hash(sf.seed + ri * 43 + pi * 9.7);
-          const phi = (pi / ring.count) * Math.PI * 2 + ring.angOff + (rnd1 - 0.5) * 0.045;
+          const phi = (pi / ring.count) * Math.PI * 2 + ring.angOff + (rnd1 - 0.5) * 0.04;
 
           const cp = Math.cos(phi), sp = Math.sin(phi);
           const Rx = B.r[0] * cp + B.u[0] * sp;
@@ -648,9 +667,9 @@
           const Ty = -B.r[1] * sp + B.u[1] * cp;
           const Tz = -B.r[2] * sp + B.u[2] * cp;
 
-          const pLen = (0.74 * sc * ring.lenMult) * (0.9 + rnd2 * 0.22);
-          const pMaxW = (0.148 * sc) * (0.92 + rnd1 * 0.16);
-          const rStart = diskR * 0.86;
+          const pLen = (0.78 * sc * ring.lenMult) * (0.92 + rnd2 * 0.18);
+          const pMaxW = (0.142 * sc) * (0.92 + rnd1 * 0.14);
+          const rStart = diskR * 0.88;
 
           let px = tip[0] + Rx * rStart + B.f[0] * ring.zOff;
           let py = tip[1] + Ry * rStart + B.f[1] * ring.zOff;
@@ -661,9 +680,9 @@
           const baseOrigin = [px, py, pz];
           let prevL = baseOrigin, prevR = baseOrigin;
 
-          const flutter = open * Math.sin(tSec * 1.25 + pi * 0.8 + sf.phase) * 0.04;
-          const openAngleBase = lerp(0.20, 1.32 + ri * 0.14, open) + breathe + flutter;
-          const openCurl = lerp(-0.36, ring.droopBase + (rnd1 - 0.5) * 0.16, open);
+          const flutter = open * Math.sin(tSec * 1.1 + pi * 0.8 + sf.phase) * 0.036;
+          const openAngleBase = lerp(0.18, 1.32 + ri * 0.14, open) + breathe + flutter;
+          const openCurl = lerp(-0.34, ring.droopBase + (rnd1 - 0.5) * 0.14, open);
 
           for (let si = 1; si <= pSteps; si++) {
             const frac = si / pSteps;
@@ -683,11 +702,11 @@
             const cb = lerp(ring.colBase[2], ring.colTip[2], frac);
 
             if (si === 1) {
-              drawTri(baseOrigin, curL, curR, cr, cg, cb, 1, 0.08);
+              drawTri(baseOrigin, curL, curR, cr, cg, cb, 1, 0.07);
             } else if (si === pSteps) {
               drawTri(prevL, [px, py, pz], prevR, cr, cg, cb, 1, 0.12);
             } else {
-              drawQuad(prevL, curL, curR, prevR, cr, cg, cb, 1, 0.10);
+              drawQuad(prevL, curL, curR, prevR, cr, cg, cb, 1, 0.09);
             }
             prevL = curL;
             prevR = curR;
@@ -696,33 +715,32 @@
       }
     }
 
-    // 2. Luxury Champagne / Blush-Ivory Garden Rose
     function emitRose(rose, g, tSec) {
       const localG = clamp((g - rose.delay) / (1 - rose.delay * 0.7), 0, 1);
       if (localG <= 0.01) return;
 
-      const stemGrow = easeOutCubic(localG / 0.54);
-      const open = smoothstep((localG - 0.30) / 0.70);
-      emitStem(rose.p0, rose.p1, rose.p2, stemGrow, 0.062, 0.048, 5, 4, [62, 118, 68], tSec, rose.phase, 1.05);
+      const stemGrow = easeOutCubic(localG / 0.52);
+      const open = smoothstep((localG - 0.28) / 0.72);
+      emitStem(rose.p0, rose.p1, rose.p2, stemGrow, 0.056, 0.044, 5, 4, [58, 114, 66], tSec, rose.phase, 1.0);
 
       const tip = bezierPoint(rose.p0, rose.p1, rose.p2, stemGrow);
-      const wTip = windDisplacement(tip[0], tip[1], tip[2], tSec, rose.phase, 1.1);
+      const wTip = windDisplacement(tip[0], tip[1], tip[2], tSec, rose.phase, 1.05);
       tip[0] += wTip[0]; tip[1] += wTip[1]; tip[2] += wTip[2];
 
       const stemTan = bezierTangent(rose.p0, rose.p1, rose.p2, stemGrow);
       const headDir = normalize(
-        lerp(stemTan[0], rose.headDir[0], open) + wTip[0] * 0.4,
+        lerp(stemTan[0], rose.headDir[0], open) + wTip[0] * 0.35,
         lerp(stemTan[1], rose.headDir[1], open),
-        lerp(stemTan[2], rose.headDir[2], open) + wTip[2] * 0.4
+        lerp(stemTan[2], rose.headDir[2], open) + wTip[2] * 0.35
       );
       const B = basisFromDir(headDir[0], headDir[1], headDir[2]);
       const sc = rose.scale * (0.28 + 0.72 * easeOutCubic(localG / 0.74));
 
-      const isChampagne = rose.tint === "champagne";
+      const isChamp = rose.tint === "champagne";
       const layers = [
-        { count: 5, rad: 0.10 * sc, len: 0.36 * sc, w: 0.22 * sc, tilt: lerp(0.18, 0.56, open), col: isChampagne ? [252, 206, 152] : [252, 198, 194] },
-        { count: 7, rad: 0.20 * sc, len: 0.48 * sc, w: 0.28 * sc, tilt: lerp(0.24, 0.88, open), col: isChampagne ? [255, 228, 190] : [255, 222, 214] },
-        { count: 9, rad: 0.28 * sc, len: 0.56 * sc, w: 0.32 * sc, tilt: lerp(0.32, 1.24, open), col: isChampagne ? [255, 244, 224] : [255, 238, 234] }
+        { count: 5, rad: 0.09 * sc, len: 0.34 * sc, w: 0.22 * sc, tilt: lerp(0.18, 0.56, open), col: isChamp ? [252, 206, 154] : [252, 194, 192] },
+        { count: 7, rad: 0.19 * sc, len: 0.46 * sc, w: 0.27 * sc, tilt: lerp(0.24, 0.90, open), col: isChamp ? [255, 228, 192] : [255, 220, 214] },
+        { count: 8, rad: 0.26 * sc, len: 0.54 * sc, w: 0.30 * sc, tilt: lerp(0.30, 1.24, open), col: isChamp ? [255, 245, 226] : [255, 238, 234] }
       ];
 
       for (let li = 0; li < layers.length; li++) {
@@ -737,21 +755,15 @@
           const Ty = -B.r[1] * sp + B.u[1] * cp;
           const Tz = -B.r[2] * sp + B.u[2] * cp;
 
-          const base = [
-            tip[0] + Rx * L.rad,
-            tip[1] + Ry * L.rad,
-            tip[2] + Rz * L.rad
-          ];
-
+          const base = [tip[0] + Rx * L.rad, tip[1] + Ry * L.rad, tip[2] + Rz * L.rad];
           const sinT = Math.sin(L.tilt), cosT = Math.cos(L.tilt);
-          const midDist = L.len * 0.55;
           const mid = [
-            base[0] + (Rx * sinT + B.f[0] * cosT) * midDist,
-            base[1] + (Ry * sinT + B.f[1] * cosT) * midDist,
-            base[2] + (Rz * sinT + B.f[2] * cosT) * midDist
+            base[0] + (Rx * sinT + B.f[0] * cosT) * (L.len * 0.55),
+            base[1] + (Ry * sinT + B.f[1] * cosT) * (L.len * 0.55),
+            base[2] + (Rz * sinT + B.f[2] * cosT) * (L.len * 0.55)
           ];
 
-          const curl = L.tilt + 0.32 * open;
+          const curl = L.tilt + 0.30 * open;
           const sinC = Math.sin(curl), cosC = Math.cos(curl);
           const tipP = [
             mid[0] + (Rx * sinC + B.f[0] * cosC) * (L.len * 0.45),
@@ -765,55 +777,52 @@
           const tL = [tipP[0] - Tx * (hw * 0.65), tipP[1] - Ty * (hw * 0.65), tipP[2] - Tz * (hw * 0.65)];
           const tR = [tipP[0] + Tx * (hw * 0.65), tipP[1] + Ty * (hw * 0.65), tipP[2] + Tz * (hw * 0.65)];
 
-          drawTri(base, pL, pR, L.col[0], L.col[1], L.col[2], 1, 0.1);
-          drawQuad(pL, tL, tR, pR, L.col[0], L.col[1], L.col[2], 1, 0.14);
+          drawTri(base, pL, pR, L.col[0], L.col[1], L.col[2], 1, 0.08);
+          drawQuad(pL, tL, tR, pR, L.col[0], L.col[1], L.col[2], 1, 0.12);
         }
       }
     }
 
-    // 3. Royal Amethyst Lavender Spikes
     function emitLavender(lav, g, tSec) {
       const localG = clamp((g - lav.delay) / (1 - lav.delay), 0, 1);
       if (localG <= 0.01) return;
 
-      const stemGrow = easeOutCubic(localG / 0.58);
+      const stemGrow = easeOutCubic(localG / 0.56);
       const bloom = easeOutCubic((localG - 0.28) / 0.72);
-
-      emitStem(lav.p0, lav.p1, lav.p2, stemGrow, 0.045, 0.028, 5, 4, [72, 120, 86], tSec, lav.phase, 1.35);
+      emitStem(lav.p0, lav.p1, lav.p2, stemGrow, 0.042, 0.026, 5, 4, [68, 116, 84], tSec, lav.phase, 1.3);
 
       if (bloom > 0.02) {
-        const tiers = 7;
+        const tiers = 6;
         for (let ti = 0; ti < tiers; ti++) {
           const frac = ti / (tiers - 1);
-          const tPos = lerp(0.68, 0.99, frac) * stemGrow;
+          const tPos = lerp(0.72, 0.99, frac) * stemGrow;
           const pt = bezierPoint(lav.p0, lav.p1, lav.p2, tPos);
-          const w = windDisplacement(pt[0], pt[1], pt[2], tSec, lav.phase, 1.35);
+          const w = windDisplacement(pt[0], pt[1], pt[2], tSec, lav.phase, 1.3);
           pt[0] += w[0]; pt[1] += w[1]; pt[2] += w[2];
 
           const buds = frac > 0.85 ? 1 : 3;
-          const tierRad = (0.11 * (1 - frac * 0.55)) * bloom;
+          const tierRad = (0.10 * (1 - frac * 0.5)) * bloom;
           for (let bi = 0; bi < buds; bi++) {
             const ba = lav.seed + ti * 1.9 + (bi / buds) * Math.PI * 2;
             const pos = [pt[0] + Math.cos(ba) * tierRad, pt[1], pt[2] + Math.sin(ba) * tierRad];
-            const col = [lerp(158, 212, frac), lerp(104, 162, frac), lerp(236, 255, frac)];
-            emitBlossomDot(pos, (0.115 - frac * 0.032) * bloom, col, 0.15);
+            const col = [lerp(160, 214, frac), lerp(110, 168, frac), lerp(236, 255, frac)];
+            emitBlossomDot(pos, (0.11 - frac * 0.028) * bloom, col, 0.15);
           }
         }
       }
     }
 
-    // 4. Luminous Baby's Breath Mist
     function emitBabysBreath(bb, g, tSec) {
       const localG = clamp((g - bb.delay) / (1 - bb.delay), 0, 1);
       if (localG <= 0.01) return;
 
-      const stemGrow = easeOutCubic(localG / 0.6);
-      const bloom = easeOutCubic((localG - 0.32) / 0.68);
-      emitStem(bb.p0, bb.p1, bb.p2, stemGrow, 0.036, 0.024, 4, 3, [68, 124, 78], tSec, bb.phase, 1.55);
+      const stemGrow = easeOutCubic(localG / 0.58);
+      const bloom = easeOutCubic((localG - 0.30) / 0.70);
+      emitStem(bb.p0, bb.p1, bb.p2, stemGrow, 0.032, 0.022, 4, 3, [64, 118, 76], tSec, bb.phase, 1.45);
 
       if (bloom > 0.02) {
         const tip = bezierPoint(bb.p0, bb.p1, bb.p2, stemGrow);
-        const w = windDisplacement(tip[0], tip[1], tip[2], tSec, bb.phase, 1.55);
+        const w = windDisplacement(tip[0], tip[1], tip[2], tSec, bb.phase, 1.45);
         tip[0] += w[0]; tip[1] += w[1]; tip[2] += w[2];
 
         for (let k = 0; k < bb.twigs.length; k++) {
@@ -823,144 +832,145 @@
             tip[1] + tw[1] * bloom,
             tip[2] + tw[2] * bloom
           ];
-          const mid = [(tip[0] + bPos[0]) * 0.5, (tip[1] + bPos[1]) * 0.5 + 0.02, (tip[2] + bPos[2]) * 0.5];
-          drawTri(tip, mid, [bPos[0] + 0.02, bPos[1], bPos[2]], 78, 132, 86, 0);
-          emitBlossomDot(bPos, 0.105 * bloom, [255, 250, 236], 0.26);
+          emitBlossomDot(bPos, 0.092 * bloom, [255, 252, 240], 0.24);
         }
       }
     }
 
-    // 5. Lush Eucalyptus Collar Greenery
     function emitEucalyptus(euc, g, tSec) {
       const localG = clamp((g - euc.delay) / (1 - euc.delay), 0, 1);
       if (localG <= 0.01) return;
 
-      const stemGrow = easeOutCubic(localG / 0.6);
+      const stemGrow = easeOutCubic(localG / 0.58);
       const leafGrow = easeOutCubic((localG - 0.14) / 0.64);
-      emitStem(euc.p0, euc.p1, euc.p2, stemGrow, 0.048, 0.028, 5, 4, [66, 114, 92], tSec, euc.phase, 1.15);
+      emitStem(euc.p0, euc.p1, euc.p2, stemGrow, 0.044, 0.026, 5, 4, [62, 112, 90], tSec, euc.phase, 1.1);
 
       if (leafGrow > 0.02) {
-        const pairs = 5;
+        const pairs = 4;
         for (let pi = 0; pi < pairs; pi++) {
-          const lt = lerp(0.40, 0.96, pi / (pairs - 1));
+          const lt = lerp(0.46, 0.96, pi / (pairs - 1));
           if (stemGrow < lt) continue;
           const pt = bezierPoint(euc.p0, euc.p1, euc.p2, lt);
-          const w = windDisplacement(pt[0], pt[1], pt[2], tSec, euc.phase, 1.15);
+          const w = windDisplacement(pt[0], pt[1], pt[2], tSec, euc.phase, 1.1);
           pt[0] += w[0]; pt[1] += w[1]; pt[2] += w[2];
 
           const tan = bezierTangent(euc.p0, euc.p1, euc.p2, lt);
           const B = basisFromDir(tan[0], tan[1], tan[2]);
-          const sc = (1.05 - pi * 0.11) * leafGrow;
-          const twist = pi * 0.88;
+          const sc = (1.02 - pi * 0.12) * leafGrow;
+          const twist = pi * 0.9;
           const dirA = [
             B.r[0] * Math.cos(twist) + B.u[0] * Math.sin(twist),
             B.r[1] * Math.cos(twist) + B.u[1] * Math.sin(twist) + 0.14,
             B.r[2] * Math.cos(twist) + B.u[2] * Math.sin(twist)
           ];
           const dirB = [-dirA[0], dirA[1], -dirA[2]];
-          emitLeaf(pt, dirA, [0, 1, 0], 0.58 * sc, 0.30 * sc, 0.32, [86, 152, 126], 1);
-          emitLeaf(pt, dirB, [0, 1, 0], 0.58 * sc, 0.30 * sc, 0.32, [86, 152, 126], 1);
+          emitLeaf(pt, dirA, [0, 1, 0], 0.56 * sc, 0.29 * sc, 0.30, [84, 150, 124], 1);
+          emitLeaf(pt, dirB, [0, 1, 0], 0.56 * sc, 0.29 * sc, 0.30, [84, 150, 124], 1);
         }
       }
     }
 
-    // 6. Luxury Sculpted Florist Wrap + Silk Champagne Ribbon
     function emitLuxuryWrap(g, tSec) {
       const wrapG = easeOutCubic((g - 0.04) / 0.34);
       if (wrapG <= 0.01) return;
 
-      const sides = 20;
-      const waistR = 0.62 * (0.75 + 0.25 * wrapG);
-      const flareR = 2.55 * wrapG;
-      const botR = 1.08 * wrapG;
+      const sides = 18;
+      const waistR = 0.56 * (0.76 + 0.24 * wrapG);
+      const flareR = 2.38 * wrapG;
+      const botR = 0.98 * wrapG;
 
-      // Upper sculpted cone collar (higher at back, graceful low scoop in front)
       for (let k = 0; k < sides; k++) {
         const a0 = (k / sides) * Math.PI * 2;
         const a1 = ((k + 1) / sides) * Math.PI * 2;
 
         const back0 = (1 - Math.sin(a0)) * 0.5;
         const back1 = (1 - Math.sin(a1)) * 0.5;
-        const pleat0 = 1 + 0.06 * Math.sin(a0 * 5);
-        const pleat1 = 1 + 0.06 * Math.sin(a1 * 5);
+        const pleat0 = 1 + 0.055 * Math.sin(a0 * 5);
+        const pleat1 = 1 + 0.055 * Math.sin(a1 * 5);
 
-        const topY0 = lerp(-0.48, 1.38, Math.pow(back0, 1.15)) * wrapG + TIE_Y * (1 - wrapG);
-        const topY1 = lerp(-0.48, 1.38, Math.pow(back1, 1.15)) * wrapG + TIE_Y * (1 - wrapG);
+        const topY0 = lerp(-0.46, 1.32, Math.pow(back0, 1.15)) * wrapG + TIE_Y * (1 - wrapG);
+        const topY1 = lerp(-0.46, 1.32, Math.pow(back1, 1.15)) * wrapG + TIE_Y * (1 - wrapG);
 
-        const rTop0 = lerp(1.65, flareR, back0) * pleat0;
-        const rTop1 = lerp(1.65, flareR, back1) * pleat1;
+        const rTop0 = lerp(1.52, flareR, back0) * pleat0;
+        const rTop1 = lerp(1.52, flareR, back1) * pleat1;
 
-        const w0 = windDisplacement(Math.cos(a0) * rTop0, topY0, Math.sin(a0) * rTop0, tSec, 0.2, 0.26);
-        const w1 = windDisplacement(Math.cos(a1) * rTop1, topY1, Math.sin(a1) * rTop1, tSec, 0.2, 0.26);
+        const w0 = windDisplacement(Math.cos(a0) * rTop0, topY0, Math.sin(a0) * rTop0, tSec, 0.2, 0.22);
+        const w1 = windDisplacement(Math.cos(a1) * rTop1, topY1, Math.sin(a1) * rTop1, tSec, 0.2, 0.22);
 
         const b0 = [Math.cos(a0) * waistR, TIE_Y, Math.sin(a0) * waistR];
         const b1 = [Math.cos(a1) * waistR, TIE_Y, Math.sin(a1) * waistR];
         const t0 = [Math.cos(a0) * rTop0 + w0[0], topY0 + w0[1], Math.sin(a0) * rTop0 + w0[2]];
         const t1 = [Math.cos(a1) * rTop1 + w1[0], topY1 + w1[1], Math.sin(a1) * rTop1 + w1[2]];
 
-        // Warm champagne-gold silk inner lining + deep obsidian-gold trim
-        const col = back0 > 0.38 ? [216, 178, 114] : [132, 108, 76];
-        drawQuad(b0, b1, t1, t0, col[0], col[1], col[2], 1, back0 > 0.5 ? 0.06 : 0);
+        const col = back0 > 0.36 ? [208, 172, 112] : [118, 96, 68];
+        drawQuad(b0, b1, t1, t0, col[0], col[1], col[2], 1, back0 > 0.5 ? 0.05 : 0);
 
-        // Lower flared skirt below the ribbon tie
-        const s0 = [Math.cos(a0) * botR * pleat0, BASE_Y + 0.15, Math.sin(a0) * botR * pleat0];
-        const s1 = [Math.cos(a1) * botR * pleat1, BASE_Y + 0.15, Math.sin(a1) * botR * pleat1];
-        drawQuad(s0, s1, b1, b0, 96, 82, 68, 1);
+        const s0 = [Math.cos(a0) * botR * pleat0, BASE_Y + 0.05, Math.sin(a0) * botR * pleat0];
+        const s1 = [Math.cos(a1) * botR * pleat1, BASE_Y + 0.05, Math.sin(a1) * botR * pleat1];
+        drawQuad(s0, s1, b1, b0, 88, 76, 62, 1);
       }
 
-      // Luminous Champagne-Gold Satin Waist Band
-      const yTop = TIE_Y + 0.24 * wrapG;
-      const yBot = TIE_Y - 0.24 * wrapG;
+      // Satin champagne-gold waist band
+      const yTop = TIE_Y + 0.22 * wrapG;
+      const yBot = TIE_Y - 0.22 * wrapG;
       const bandR = waistR + 0.05;
-      for (let k = 0; k < 16; k++) {
-        const a0 = (k / 16) * Math.PI * 2;
-        const a1 = ((k + 1) / 16) * Math.PI * 2;
+      for (let k = 0; k < 14; k++) {
+        const a0 = (k / 14) * Math.PI * 2;
+        const a1 = ((k + 1) / 14) * Math.PI * 2;
         drawQuad(
           [Math.cos(a0) * bandR, yBot, Math.sin(a0) * bandR],
           [Math.cos(a1) * bandR, yBot, Math.sin(a1) * bandR],
           [Math.cos(a1) * (bandR + 0.02), yTop, Math.sin(a1) * (bandR + 0.02)],
           [Math.cos(a0) * (bandR + 0.02), yTop, Math.sin(a0) * (bandR + 0.02)],
-          238, 196, 116, 1, 0.14
+          238, 198, 118, 1, 0.14
         );
       }
 
-      // Satin Bow Loops on the front
+      // Bow loops
       for (let side of [-1, 1]) {
-        const loopW = 0.56 * wrapG;
-        const loopH = 0.24 * wrapG;
-        const flutter = Math.sin(tSec * 0.95 + side) * 0.06;
-        const origin = [0, TIE_Y, bandR + 0.06];
-        const outerTop = [side * loopW, TIE_Y + loopH + flutter, bandR + 0.22];
-        const outerBot = [side * loopW * 0.92, TIE_Y - loopH * 0.8 + flutter, bandR + 0.18];
-        drawTri(origin, outerTop, outerBot, 248, 210, 134, 1, 0.16);
+        const loopW = 0.54 * wrapG;
+        const loopH = 0.23 * wrapG;
+        const flutter = Math.sin(tSec * 0.85 + side) * 0.05;
+        drawTri(
+          [0, TIE_Y, bandR + 0.05],
+          [side * loopW, TIE_Y + loopH + flutter, bandR + 0.20],
+          [side * loopW * 0.92, TIE_Y - loopH * 0.8 + flutter, bandR + 0.16],
+          248, 212, 136, 1, 0.16
+        );
       }
 
-      // Two Silk Ribbon Tails rippling slowly in the breeze
-      const tailLen = 1.55 * wrapG;
+      // Silk ribbon tails gently undulating in the breeze
+      const tailLen = 1.42 * wrapG;
       for (let ti = 0; ti < 2; ti++) {
         const side = ti === 0 ? -1 : 1;
         const segs = 5;
         let prevL = [side * 0.05, TIE_Y - 0.04, bandR + 0.06];
-        let prevR = [side * 0.21, TIE_Y - 0.04, bandR + 0.06];
+        let prevR = [side * 0.20, TIE_Y - 0.04, bandR + 0.06];
         for (let s = 1; s <= segs; s++) {
           const f = s / segs;
-          const wave = Math.sin(tSec * 0.9 - f * 2.4 + ti * 1.5) * 0.26 * f;
-          const waveZ = Math.cos(tSec * 0.72 - f * 2.0 + ti) * 0.16 * f;
-          const cx = side * (0.14 + f * 0.52) + wave;
+          const wave = Math.sin(tSec * 0.82 - f * 2.2 + ti * 1.5) * 0.22 * f;
+          const waveZ = Math.cos(tSec * 0.68 - f * 1.8 + ti) * 0.14 * f;
+          const cx = side * (0.12 + f * 0.48) + wave;
           const cy = TIE_Y - 0.04 - f * tailLen;
-          const cz = bandR + 0.08 + Math.sin(f * 2.6) * 0.14 + waveZ;
-          const hw = 0.105 * (1 - f * 0.12);
+          const cz = bandR + 0.08 + Math.sin(f * 2.4) * 0.12 + waveZ;
+          const hw = 0.095 * (1 - f * 0.12);
           const curL = [cx - hw, cy, cz];
           const curR = [cx + hw, cy, cz];
-          drawQuad(prevL, curL, curR, prevR, 244, 206, 128, 1, 0.14);
+          drawQuad(prevL, curL, curR, prevR, 244, 206, 130, 1, 0.14);
           prevL = curL;
           prevR = curR;
         }
       }
     }
 
-    // --- Silent Interactions (no visible UI clutter) ---
+    // --- Touch & Pointer Interactions (no text clutter) ---
     canvas.addEventListener("pointerdown", (e) => {
+      const now = performance.now();
+      if (now - lastTapTime < 300) {
+        regrow();
+      }
+      lastTapTime = now;
+
       dragging = true;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -969,69 +979,62 @@
     });
 
     window.addEventListener("pointerup", () => { dragging = false; });
+    window.addEventListener("pointercancel", () => { dragging = false; });
 
     window.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
-      velY = dx * 0.0065;
-      velX = dy * 0.0055;
+      velY = dx * (isMobile ? 0.0085 : 0.0065);
+      velX = dy * (isMobile ? 0.0065 : 0.0055);
       baseRotY += velY;
-      baseRotX = clamp(baseRotX + velX, -0.85, 1.05);
+      baseRotX = clamp(baseRotX + velX, -0.78, 0.95);
       lastX = e.clientX;
       lastY = e.clientY;
     });
 
-    canvas.addEventListener("dblclick", regrow);
-
     window.addEventListener("wheel", (e) => {
       e.preventDefault();
-      const next = clamp(cellH + (e.deltaY > 0 ? 1 : -1), 6, 20);
-      if (next !== cellH) {
-        cellH = next;
-        resize();
-      }
+      userScale = clamp(userScale + (e.deltaY > 0 ? 1 : -1), -3, 8);
+      resize();
     }, { passive: false });
 
     window.addEventListener("keydown", (e) => {
       if (e.key === "r" || e.key === "R") regrow();
-      else if (e.key === "+" || e.key === "=") { cellH = clamp(cellH - 1, 6, 20); resize(); }
-      else if (e.key === "-") { cellH = clamp(cellH + 1, 6, 20); resize(); }
+      else if (e.key === "+" || e.key === "=") { userScale = clamp(userScale - 1, -3, 8); resize(); }
+      else if (e.key === "-") { userScale = clamp(userScale + 1, -3, 8); resize(); }
     });
 
-    // --- ASCII Reveal for Birthday Wish ---
-    let lastWishStr = "";
+    // --- Soft ASCII Shimmer Reveal into Editorial Serif ---
+    let lastWishState = "";
     function updateWishText(growProgress, tSec) {
-      const reveal = clamp((growProgress - 0.25) / 0.65, 0, 1);
+      const reveal = clamp((growProgress - 0.24) / 0.62, 0, 1);
       if (reveal > 0.02 && !wishEl.classList.contains("visible")) {
         wishEl.classList.add("visible");
       }
       if (reveal >= 1) {
-        if (lastWishStr !== WISH_TEXT) {
-          lastWishStr = WISH_TEXT;
-          wishEl.textContent = WISH_TEXT;
+        if (lastWishState !== "DONE") {
+          lastWishState = "DONE";
+          wishEl.innerHTML = `${WISH_PREFIX}<span class="name">${WISH_NAME}</span>`;
         }
         return;
       }
 
-      const len = WISH_TEXT.length;
+      const len = WISH_FULL.length;
       const locked = Math.floor(easeInOutSine(reveal) * len);
       let out = "";
       for (let i = 0; i < len; i++) {
-        const ch = WISH_TEXT[i];
-        if (ch === " ") {
-          out += " ";
-        } else if (i < locked) {
-          out += ch;
-        } else if (i < locked + 4) {
-          const gi = Math.floor(hash(i * 19 + Math.floor(tSec * 14)) * DECODE_GLYPHS.length);
-          out += DECODE_GLYPHS[gi];
+        const ch = WISH_FULL[i];
+        if (ch === " ") out += " ";
+        else if (i < locked) out += ch;
+        else if (i < locked + 3) {
+          out += DECODE_GLYPHS[Math.floor(hash(i * 19 + Math.floor(tSec * 12)) * DECODE_GLYPHS.length)];
         } else {
-          out += " ";
+          out += "\u00A0";
         }
       }
-      if (out !== lastWishStr) {
-        lastWishStr = out;
+      if (out !== lastWishState) {
+        lastWishState = out;
         wishEl.textContent = out;
       }
     }
@@ -1045,21 +1048,25 @@
 
       if (!dragging) {
         baseRotY += velY;
-        baseRotX = clamp(baseRotX + velX, -0.85, 1.05);
+        baseRotX = clamp(baseRotX + velX, -0.78, 0.95);
         velY *= 0.93;
         velX *= 0.93;
       }
 
-      // Gentle breathing air-drift camera angle (no mechanical spinning)
-      const rotY = baseRotY + Math.sin(tSec * 0.22) * 0.16;
-      const rotX = baseRotX + Math.cos(tSec * 0.18) * 0.045;
+      // Gentle air-drift sway in camera perspective
+      const rotY = baseRotY + Math.sin(tSec * 0.20) * 0.14;
+      const rotX = baseRotX + Math.cos(tSec * 0.16) * 0.04;
 
       cosY = Math.cos(rotY); sinY = Math.sin(rotY);
       cosX = Math.cos(rotX); sinX = Math.sin(rotX);
 
-      focal = Math.min(W * 1.02, H * 1.04);
+      // Proportional framing for both narrow mobile portrait & widescreen desktop
+      const fitW = (W * (isMobile ? 0.90 : 0.84)) / 5.7;
+      const fitH = (H * (isMobile ? 0.72 : 0.76)) / 6.7;
+      focal = Math.min(fitW, fitH) * CAM_DIST;
+
       cx = cols * 0.5;
-      cy = rows * 0.465;
+      cy = rows * (isMobile ? 0.445 : 0.465);
 
       zBuf.fill(0);
       outBuf.fill(0);
@@ -1071,10 +1078,10 @@
       for (let i = 0; i < roses.length; i++) emitRose(roses[i], growProgress, tSec);
       for (let i = 0; i < sunflowers.length; i++) emitSunflower(sunflowers[i], growProgress, tSec);
 
-      // Depth-jump crease shading + populate glow image
+      // Crisp depth-jump crease shading + populate glow image
       const glowData = glowImg.data;
       glowData.fill(0);
-      const DEPTH_JUMP = 0.0031;
+      const DEPTH_JUMP = 0.0029;
 
       for (let r = 0; r < rows; r++) {
         const rowOff = r * cols;
@@ -1091,10 +1098,10 @@
             else if (r < rows - 1 && zBuf[idx + cols] - iz > DEPTH_JUMP) occlude = true;
 
             if (occlude) {
-              rBuf[idx] = (rBuf[idx] * 0.44) | 0;
-              gBuf[idx] = (gBuf[idx] * 0.44) | 0;
-              bBuf[idx] = (bBuf[idx] * 0.44) | 0;
-              lumBuf[idx] *= 0.48;
+              rBuf[idx] = (rBuf[idx] * 0.42) | 0;
+              gBuf[idx] = (gBuf[idx] * 0.42) | 0;
+              bBuf[idx] = (bBuf[idx] * 0.42) | 0;
+              lumBuf[idx] *= 0.46;
             }
           }
 
@@ -1106,24 +1113,33 @@
         }
       }
 
-      // 1. Deep obsidian backdrop
-      ctx.fillStyle = "#030305";
+      // 1. Deep velvet-black canvas
+      ctx.fillStyle = "#040406";
       ctx.fillRect(0, 0, W, H);
 
-      // 2. Dual-layer optical bloom behind the ASCII bouquet
-      glowCtx.putImageData(glowImg, 0, 0);
+      // 2. Smooth downsampled optical bloom (works natively on iOS Safari & Android)
+      glowSrcCtx.putImageData(glowImg, 0, 0);
+      glowMidCtx.clearRect(0, 0, glowMid.width, glowMid.height);
+      glowMidCtx.imageSmoothingEnabled = true;
+      glowMidCtx.drawImage(glowSrc, 0, 0, glowMid.width, glowMid.height);
+
+      glowSoftCtx.clearRect(0, 0, glowSoft.width, glowSoft.height);
+      glowSoftCtx.imageSmoothingEnabled = true;
+      glowSoftCtx.drawImage(glowMid, 0, 0, glowSoft.width, glowSoft.height);
+
+      const gridW = cols * cellW;
+      const gridH = rows * cellH;
       ctx.save();
       ctx.globalCompositeOperation = "screen";
-      ctx.filter = "blur(22px)";
-      ctx.globalAlpha = 0.42;
-      ctx.drawImage(glowCanvas, 0, 0, cols * cellW, rows * cellH);
-      ctx.filter = "blur(7px)";
+      ctx.imageSmoothingEnabled = true;
       ctx.globalAlpha = 0.34;
-      ctx.drawImage(glowCanvas, 0, 0, cols * cellW, rows * cellH);
+      ctx.drawImage(glowSoft, 0, 0, gridW, gridH);
+      ctx.globalAlpha = 0.22;
+      ctx.drawImage(glowMid, 0, 0, gridW, gridH);
       ctx.restore();
 
-      // 3. Crisp ASCII grid pass
-      ctx.font = `bold ${cellH}px "SF Mono", "Courier New", Consolas, monospace`;
+      // 3. Razor-sharp ASCII bouquet glyphs
+      ctx.font = `600 ${cellH}px "JetBrains Mono", "SF Mono", "Courier New", monospace`;
       ctx.textBaseline = "top";
       ctx.textAlign = "left";
 
@@ -1138,7 +1154,7 @@
           const cr = rBuf[idx], cg = gBuf[idx], cb = bBuf[idx];
           const xPos = c * cellW;
 
-          ctx.fillStyle = `rgba(${cr},${cg},${cb},0.22)`;
+          ctx.fillStyle = `rgba(${cr},${cg},${cb},0.16)`;
           ctx.fillRect(xPos, yPos, cellW, cellH);
 
           const chIdx = clamp(Math.floor(lumBuf[idx] * RAMP.length), 1, rampMax);
@@ -1147,26 +1163,24 @@
         }
       }
 
-      // 4. Slow drifting glowing golden pollen sparks in the wind
-      const moteAlphaBase = smoothstep((growProgress - 0.35) / 0.55);
-      if (moteAlphaBase > 0.01) {
-        ctx.save();
-        ctx.font = `${Math.max(9, cellH)}px "SF Mono", "Courier New", monospace`;
+      // 4. Slow drifting golden pollen sparkles
+      const moteAlpha = smoothstep((growProgress - 0.32) / 0.55);
+      if (moteAlpha > 0.01) {
+        ctx.font = `${Math.max(8, cellH)}px "JetBrains Mono", monospace`;
         for (let i = 0; i < motes.length; i++) {
           const m = motes[i];
-          const mx = ((m.x + tSec * m.speed + 4.0) % 8.0) - 4.0;
-          const my = m.y + Math.sin(tSec * 0.55 + m.phase) * 0.45;
-          const mz = m.z + Math.cos(tSec * 0.42 + m.phase) * 0.35;
+          const mx = ((m.x + tSec * m.speed + 3.4) % 6.8) - 3.4;
+          const my = m.y + Math.sin(tSec * 0.48 + m.phase) * 0.38;
+          const mz = m.z + Math.cos(tSec * 0.38 + m.phase) * 0.28;
           const proj = transformAndProject(mx, my, mz);
           if (!proj) continue;
           const px = Math.floor(proj.sx) * cellW;
           const py = Math.floor(proj.sy) * cellH;
-          if (px < 0 || px >= W || py < 0 || py >= H * 0.86) continue;
-          const twinkle = (0.35 + 0.65 * Math.sin(tSec * 1.4 + m.phase) * 0.5 + 0.32) * moteAlphaBase;
-          ctx.fillStyle = `rgba(255, 224, 134, ${(twinkle * 0.65).toFixed(2)})`;
+          if (px < 0 || px >= W || py < 0 || py >= H * 0.80) continue;
+          const twinkle = (0.35 + 0.65 * (Math.sin(tSec * 1.25 + m.phase) * 0.5 + 0.5)) * moteAlpha;
+          ctx.fillStyle = `rgba(255, 228, 148, ${(twinkle * 0.58).toFixed(2)})`;
           ctx.fillText(m.glyph, px, py);
         }
-        ctx.restore();
       }
 
       requestAnimationFrame(frame);
